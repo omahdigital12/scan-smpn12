@@ -1,4 +1,4 @@
-const CACHE_NAME = 'presensi-v5.7';
+const CACHE_NAME = 'presensi-v5.8';
 
 const urlsToCache = [
   './manifest.json',
