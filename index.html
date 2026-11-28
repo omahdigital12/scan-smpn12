@@ -26,48 +26,66 @@
       touch-action: manipulation;
     }
 
-    .judul { /* Tulisan SCAN PRESENSI */
+    .judul {
       text-align: center;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       font-size: 24px;
-      font-weight: bold;
-      margin-bottom: 5px;
-      color: black;
+      font-weight: 800;
+      margin: 16px 0 8px 0;
+      color: #1976d2;
       letter-spacing: 2px;
-      text-shadow: 2px 2px 4px lightgray;
     }
 
-    .judul span { /* Tuisan SMP NEGERI 12 PEKALONGAN */
-      font-size: 20px;
-      font-weight: bold;
-      color: black;
+    .judul span {
+      font-size: 18px;
+      font-weight: 600;
+      color: #444;
       display: block;
-      margin-top: 2px;
-      letter-spacing: 1px;
-      text-shadow: 1px 1px 2px gray;
+      margin-top: 4px;
+      letter-spacing: 1.5px;
     }
 
+    .btn-container {
+      display: flex;
+      flex-direction: row; /* Ubah dari column ke row */
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin: 12px auto;
+    }
 
-    #switch-btn {
-      background-color: #007BFF; /* Biru cerah */
-      color: white; /* Warna teks */
+    #switch-btn, #manual-toggle-btn, #kirim-manual-btn {
+      color: white;
       border: none;
       border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 0.5rem;
+      padding: 8px 16px;
+      font-size: 0.85rem;
       font-weight: bold;
+      cursor: pointer;
       transition: background-color 0.3s ease, transform 0.2s ease;
       box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     }
 
-    #switch-btn:hover {
-      background-color: #0056b3; /* Biru tua saat hover */
-      transform: scale(1.05); /* Efek zoom saat hover */
+    #switch-btn {
+      background-color: #007BFF;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    #switch-btn:active {
-      background-color: #004080; /* Lebih gelap saat diklik */
-      transform: scale(0.98);
+    #switch-btn:hover { background-color: #0056b3; transform: scale(1.05); }
+    #switch-btn:active { background-color: #004080; transform: scale(0.98); }
+
+    #manual-toggle-btn {
+      background-color: #28a745;
     }
+
+    #manual-toggle-btn:hover { background-color: #218838; transform: scale(1.05); }
+    #manual-toggle-btn:active { background-color: #1e7e34; transform: scale(0.98); }
 
     #reader {
       width: 90vw;
@@ -75,26 +93,61 @@
       margin: 0 auto;
     }
 
-    #status { /* Tuisan Mengirim .... */
+    /* Area Input Manual */
+    #manual-container {
+      display: none;
+      width: 85vw;
+      max-width: 400px;
+      margin: 20px auto;
+      padding: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    #nisn-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 18px;
+      text-align: center;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      box-sizing: border-box;
+      margin-bottom: 12px;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    #nisn-input:focus {
+      outline: none;
+      border-color: #007BFF;
+    }
+
+    #kirim-manual-btn {
+      width: 100%;
+      background-color: #1976d2;
+      padding: 12px;
+      font-size: 16px;
+    }
+
+    #kirim-manual-btn:hover { background-color: #125aa0; }
+
+    #status {
       margin-top: 16px;
       font-weight: bold;
       min-height: 24px;
       font-size: 16px;
       color: gray;
     }
-    .status-kecil {
-      font-size: 16px;
-      color: gray;
-    }
 
-    .status-besar { /* Tuisan Presensi Berhasil */
+    .status-besar {
       font-size: 24px;
       color: green;
       font-weight: bold;
       line-height: 1.6;
     }
 
-    .status-nama { /* Tuisan Nama dan Kelas  */
+    .status-nama {
       font-size: 20px;
       color: black;
       font-weight: normal;
@@ -102,17 +155,9 @@
       text-align: center;
     }
 
-    button {
-      padding: 5px 9px;
-      font-size: 0.5rem;
-      margin: 15px auto;
-      display: inline-block;
-      cursor: pointer;
-    }
-
     body {
       overscroll-behavior: contain;
-      touch-action: none;
+      touch-action: manipulation;
       -webkit-user-select: none;
       user-select: none;
     }
@@ -120,16 +165,33 @@
     html {
       overflow: hidden;
       height: 100%;
-      touch-action: none;
-      -ms-touch-action: none;
       -webkit-user-drag: none;
     }
   </style>
 </head>
 <body>
   <h2 class="judul">PRESENSI<br /><span>SMP NEGERI 12 PEKALONGAN</span></h2>
-  <button id="switch-btn">Ganti Kamera</button>
+  
+  <div class="btn-container">
+    <button id="switch-btn" title="Ganti Kamera" aria-label="Ganti Kamera">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+        <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/>
+        <circle cx="12" cy="12" r="3"/>
+        <path d="m18 22-3-3 3-3"/>
+        <path d="m6 2 3 3-3 3"/>
+      </svg>
+    </button>
+    <button id="manual-toggle-btn">Input NISN</button>
+  </div>
+
   <div id="reader"></div>
+
+  <div id="manual-container">
+    <input type="text" id="nisn-input" inputmode="numeric" placeholder="Masukkan NISN..." autocomplete="off">
+    <button id="kirim-manual-btn">Kirim</button>
+  </div>
+
   <div id="status">Memuat kamera...</div>
   <audio id="audio-success" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" preload="auto"></audio>
   <audio id="audio-fail" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" preload="auto"></audio>
@@ -138,8 +200,22 @@
     const scanner = new Html5Qrcode("reader");
     let cameraList = [];
     let currentCameraIndex = 0;
+    let isManualMode = false;
+    let isCameraRunning = false;
+
+    const readerEl = document.getElementById("reader");
+    const manualContainerEl = document.getElementById("manual-container");
+    const switchBtn = document.getElementById("switch-btn");
+    const manualToggleBtn = document.getElementById("manual-toggle-btn");
+    const nisnInput = document.getElementById("nisn-input");
+    const kirimManualBtn = document.getElementById("kirim-manual-btn");
+    const statusEl = document.getElementById("status");
+
+    const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbypv0j3ahkjsnPERqCaeb97XGUGsS0dZDQeAWC_qE7fYJgoZvAtIOc5X18HlxPlizku/exec";
 
     async function startCamera() {
+      if (isManualMode) return;
+
       try {
         if (cameraList.length === 0) {
           cameraList = await Html5Qrcode.getCameras();
@@ -160,84 +236,143 @@
           onScanSuccess,
           (error) => {}
         ).then(() => {
-          document.getElementById("status").innerText = "Arahkan Kartu Presensi Ke Kamera";
+          isCameraRunning = true;
+          statusEl.innerText = "Arahkan Kartu Presensi Ke Kamera";
         }).catch(err => {
-          document.getElementById("status").innerText = "Gagal mulai kamera: " + err;
+          statusEl.innerText = "Gagal mulai kamera: " + err;
         });
 
       } catch (e) {
-        document.getElementById("status").innerText = "❌ " + e;
+        statusEl.innerText = "❌ " + e;
+      }
+    }
+
+    async function stopCamera() {
+      if (isCameraRunning) {
+        try {
+          await scanner.stop();
+          isCameraRunning = false;
+        } catch (err) {
+          console.log("Gagal stop kamera:", err);
+        }
       }
     }
 
     function onScanSuccess(qrCodeMessage) {
-      scanner.stop().then(() => {
+      stopCamera().then(() => {
         kirimPresensi(qrCodeMessage.trim());
       });
     }
 
-    const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbypv0j3ahkjsnPERqCaeb97XGUGsS0dZDQeAWC_qE7fYJgoZvAtIOc5X18HlxPlizku/exec";
+    function getTanggalWaktu() {
+      const now = new Date();
+      const tahun = now.getFullYear();
+      const bulan = String(now.getMonth() + 1).padStart(2, "0");
+      const hari = String(now.getDate()).padStart(2, "0");
+      const jam = String(now.getHours()).padStart(2, "0");
+      const menit = String(now.getMinutes()).padStart(2, "0");
+      const detik = String(now.getSeconds()).padStart(2, "0");
+
+      return {
+        tanggal: `${tahun}-${bulan}-${hari}`,
+        waktu: `${jam}:${menit}:${detik}`
+      };
+    }
 
     function kirimPresensi(nisn) {
-    
-      document.getElementById("status").innerText = "Mencatat...";
-    
+      if (!nisn) {
+        statusEl.innerHTML = "❌ <strong>NISN tidak boleh kosong!</strong>";
+        return;
+      }
+
+      const { tanggal, waktu } = getTanggalWaktu();
+      statusEl.innerText = "Mencatat...";
+
       fetch(WEBAPP_URL, {
         method: "POST",
         body: new URLSearchParams({
-          nisn: nisn
+          nisn: nisn,
+          tanggal: tanggal,
+          waktu: waktu
         })
       })
       .then(response => response.json())
       .then(hasil => {
-    
         if (hasil.status === "sukses") {
-    
           document.getElementById("audio-success").play();
-    
-          document.getElementById("status").innerHTML = `
+          statusEl.innerHTML = `
             <div class="status-besar">Presensi Berhasil ✅</div>
             <div class="status-nama">Nama: <strong>${hasil.nama}</strong></div>
             <div class="status-nama">Kelas: <strong>${hasil.kelas}</strong></div>
           `;
-    
         } else {
-    
           document.getElementById("audio-fail").play();
-    
-          document.getElementById("status").innerHTML =
-          "❌ <strong>NISN tidak ditemukan!</strong>";
-    
+          statusEl.innerHTML = "❌ <strong>NISN tidak ditemukan!</strong>";
         }
-    
-        setTimeout(startCamera,1000);
-    
+
+        if (isManualMode) {
+          nisnInput.value = "";
+          nisnInput.focus();
+        } else {
+          setTimeout(startCamera, 1000);
+        }
       })
-      .catch(err=>{
-          console.log(err);
-          document.getElementById("status").innerHTML =
-          "❌ Gagal mengirim data.";
-          setTimeout(startCamera,1000);
+      .catch(err => {
+        console.log(err);
+        statusEl.innerHTML = "❌ Gagal mengirim data.";
+        if (!isManualMode) {
+          setTimeout(startCamera, 1000);
+        }
       });
-    
     }
 
-    document.getElementById("switch-btn").onclick = function () {
-      if (cameraList.length > 1) {
-        scanner.stop().then(() => {
-          currentCameraIndex = (currentCameraIndex + 1) % cameraList.length;
-          startCamera();
-        }).catch(err => {
+    // Tombol Ganti Kamera
+    switchBtn.onclick = function () {
+      if (cameraList.length > 1 && !isManualMode) {
+        stopCamera().then(() => {
           currentCameraIndex = (currentCameraIndex + 1) % cameraList.length;
           startCamera();
         });
       }
     };
+
+    // Tombol Beralih ke Input NISN / Kembali ke Kamera
+    manualToggleBtn.onclick = async function () {
+      isManualMode = !isManualMode;
+
+      if (isManualMode) {
+        await stopCamera();
+        readerEl.style.display = "none";
+        switchBtn.style.display = "none";
+        manualContainerEl.style.display = "block";
+        manualToggleBtn.innerText = "Kembali ke Kamera";
+        statusEl.innerText = "Silakan ketik NISN lalu tekan Kirim";
+        nisnInput.focus();
+      } else {
+        manualContainerEl.style.display = "none";
+        readerEl.style.display = "block";
+        switchBtn.style.display = "flex";
+        manualToggleBtn.innerText = "Input NISN";
+        statusEl.innerText = "Memuat kamera...";
+        startCamera();
+      }
+    };
+
+    // Tombol Kirim pada Input Manual
+    kirimManualBtn.onclick = function () {
+      kirimPresensi(nisnInput.value.trim());
+    };
+
+    // Bisa juga tekan Enter di kolom input
+    nisnInput.addEventListener("keypress", function (e) {
+      if (e.key === "Enter") {
+        kirimPresensi(nisnInput.value.trim());
+      }
+    });
 
     window.onload = function () {
       startCamera();
     };
   </script>
-
 </body>
 </html>
