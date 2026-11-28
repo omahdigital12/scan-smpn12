@@ -193,6 +193,7 @@
   </div>
 
   <div id="status">Memuat kamera...</div>
+  <div id="info-antrean" style="font-size: 12px; color: #666; margin-top: 10px;"></div>
   <audio id="audio-success" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" preload="auto"></audio>
   <audio id="audio-fail" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" preload="auto"></audio>
 
@@ -202,6 +203,12 @@
     let currentCameraIndex = 0;
     let isManualMode = false;
     let isCameraRunning = false;
+    let isCooldown = false; // Pengganti stopCamera saat scan
+
+    // Cache Data Siswa & Antrean di memori HP
+    let dataSiswa = JSON.parse(localStorage.getItem("cache_data_siswa") || "{}");
+    let antrean = JSON.parse(localStorage.getItem("antrean_presensi") || "[]");
+    let sedangMengirim = false;
 
     const readerEl = document.getElementById("reader");
     const manualContainerEl = document.getElementById("manual-container");
@@ -210,11 +217,42 @@
     const nisnInput = document.getElementById("nisn-input");
     const kirimManualBtn = document.getElementById("kirim-manual-btn");
     const statusEl = document.getElementById("status");
+    const infoAntreanEl = document.getElementById("info-antrean");
 
     const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbypv0j3ahkjsnPERqCaeb97XGUGsS0dZDQeAWC_qE7fYJgoZvAtIOc5X18HlxPlizku/exec";
 
+    // Unduh data siswa sekali di latar belakang
+    async function sinkronDataSiswa() {
+      try {
+        const res = await fetch(WEBAPP_URL + "?action=getDS");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Object.keys(data).length > 0) {
+            dataSiswa = data;
+            localStorage.setItem("cache_data_siswa", JSON.stringify(dataSiswa));
+            updateInfoAntrean();
+          }
+        }
+      } catch (err) {
+        console.log("Menggunakan cache data siswa lokal.");
+      }
+    }
+
+    function updateInfoAntrean() {
+      const jumlahSiswa = Object.keys(dataSiswa).length;
+      const teksAntrean = antrean.length > 0
+        ? `⏳ ${antrean.length} data menunggu sinkronisasi...`
+        : `✅ Semua data tersinkronisasi`;
+      infoAntreanEl.innerText = `${teksAntrean} | Data siswa: ${jumlahSiswa}`;
+    }
+
+    function simpanAntrean() {
+      localStorage.setItem("antrean_presensi", JSON.stringify(antrean));
+      updateInfoAntrean();
+    }
+
     async function startCamera() {
-      if (isManualMode) return;
+      if (isManualMode || isCameraRunning) return;
 
       try {
         if (cameraList.length === 0) {
@@ -223,7 +261,7 @@
         }
 
         const cameraId = cameraList[currentCameraIndex].id;
-        scanner.start(
+        await scanner.start(
           cameraId,
           {
             fps: 10,
@@ -234,16 +272,12 @@
             }
           },
           onScanSuccess,
-          (error) => {}
-        ).then(() => {
-          isCameraRunning = true;
-          statusEl.innerText = "Arahkan Kartu Presensi Ke Kamera";
-        }).catch(err => {
-          statusEl.innerText = "Gagal mulai kamera: " + err;
-        });
-
+          () => {}
+        );
+        isCameraRunning = true;
+        statusEl.innerText = "Arahkan Kartu Presensi Ke Kamera";
       } catch (e) {
-        statusEl.innerText = "❌ " + e;
+        statusEl.innerText = "❌ Gagal mulai kamera: " + e;
       }
     }
 
@@ -258,10 +292,16 @@
       }
     }
 
+    // Scan tanpa mematikan kamera (jeda 1,5 detik)
     function onScanSuccess(qrCodeMessage) {
-      stopCamera().then(() => {
-        kirimPresensi(qrCodeMessage.trim());
-      });
+      if (isCooldown) return;
+      isCooldown = true;
+
+      kirimPresensi(qrCodeMessage.trim());
+
+      setTimeout(() => {
+        isCooldown = false;
+      }, 1500);
     }
 
     function getTanggalWaktu() {
@@ -279,60 +319,90 @@
       };
     }
 
+    // Presensi instan (cek cache HP + masukkan antrean)
     function kirimPresensi(nisn) {
       if (!nisn) {
         statusEl.innerHTML = "❌ <strong>NISN tidak boleh kosong!</strong>";
         return;
       }
 
-      const { tanggal, waktu } = getTanggalWaktu();
-      statusEl.innerText = "Mencatat...";
+      const adaCache = Object.keys(dataSiswa).length > 0;
+      const identitas = dataSiswa[nisn];
 
-      fetch(WEBAPP_URL, {
-        method: "POST",
-        body: new URLSearchParams({
-          nisn: nisn,
-          tanggal: tanggal,
-          waktu: waktu
-        })
-      })
-      .then(response => response.json())
-      .then(hasil => {
-        if (hasil.status === "sukses") {
-          document.getElementById("audio-success").play();
-          statusEl.innerHTML = `
-            <div class="status-besar">Presensi Berhasil ✅</div>
-            <div class="status-nama">Nama: <strong>${hasil.nama}</strong></div>
-            <div class="status-nama">Kelas: <strong>${hasil.kelas}</strong></div>
-          `;
-        } else {
-          document.getElementById("audio-fail").play();
-          statusEl.innerHTML = "❌ <strong>NISN tidak ditemukan!</strong>";
-        }
-
+      if (adaCache && !identitas) {
+        document.getElementById("audio-fail").play();
+        statusEl.innerHTML = "❌ <strong>NISN tidak ditemukan!</strong>";
         if (isManualMode) {
           nisnInput.value = "";
           nisnInput.focus();
-        } else {
-          setTimeout(startCamera, 1000);
         }
-      })
-      .catch(err => {
-        console.log(err);
-        statusEl.innerHTML = "❌ Gagal mengirim data.";
-        if (!isManualMode) {
-          setTimeout(startCamera, 1000);
+        return;
+      }
+
+      const { tanggal, waktu } = getTanggalWaktu();
+
+      antrean.push({ nisn, tanggal, waktu });
+      simpanAntrean();
+
+      document.getElementById("audio-success").play();
+      if (identitas) {
+        statusEl.innerHTML = `
+          <div class="status-besar">Presensi Berhasil ✅</div>
+          <div class="status-nama">Nama: <strong>${identitas.nama}</strong></div>
+          <div class="status-nama">Kelas: <strong>${identitas.kelas}</strong></div>
+        `;
+      } else {
+        statusEl.innerHTML = `
+          <div class="status-besar">Tercatat ✅</div>
+          <div class="status-nama">NISN: <strong>${nisn}</strong></div>
+        `;
+      }
+
+      prosesAntrean();
+
+      if (isManualMode) {
+        nisnInput.value = "";
+        nisnInput.focus();
+      }
+    }
+
+    // Kirim antrean ke Google Sheet di latar belakang
+    async function prosesAntrean() {
+      if (sedangMengirim || antrean.length === 0) return;
+      sedangMengirim = true;
+
+      while (antrean.length > 0) {
+        const item = antrean[0];
+
+        try {
+          const response = await fetch(WEBAPP_URL, {
+            method: "POST",
+            body: new URLSearchParams({
+              nisn: item.nisn,
+              tanggal: item.tanggal,
+              waktu: item.waktu
+            })
+          });
+
+          if (!response.ok) throw new Error("Gagal terhubung");
+
+          antrean.shift();
+          simpanAntrean();
+        } catch (err) {
+          console.log("Wi-Fi bermasalah, mencoba lagi nanti...");
+          break;
         }
-      });
+      }
+
+      sedangMengirim = false;
     }
 
     // Tombol Ganti Kamera
-    switchBtn.onclick = function () {
+    switchBtn.onclick = async function () {
       if (cameraList.length > 1 && !isManualMode) {
-        stopCamera().then(() => {
-          currentCameraIndex = (currentCameraIndex + 1) % cameraList.length;
-          startCamera();
-        });
+        await stopCamera();
+        currentCameraIndex = (currentCameraIndex + 1) % cameraList.length;
+        startCamera();
       }
     };
 
@@ -363,14 +433,20 @@
       kirimPresensi(nisnInput.value.trim());
     };
 
-    // Bisa juga tekan Enter di kolom input
     nisnInput.addEventListener("keypress", function (e) {
       if (e.key === "Enter") {
         kirimPresensi(nisnInput.value.trim());
       }
     });
 
+    // Otomatis kirim antrean saat online atau tiap 5 detik
+    window.addEventListener("online", prosesAntrean);
+    setInterval(prosesAntrean, 5000);
+
     window.onload = function () {
+      updateInfoAntrean();
+      sinkronDataSiswa();
+      prosesAntrean();
       startCamera();
     };
   </script>
